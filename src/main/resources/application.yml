@@ -9,4 +9,4 @@ spring:
 
 app:
   kafka:
-    topic: test-topic
+    topic: joke-sender-topic
