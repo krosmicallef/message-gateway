@@ -17,6 +17,10 @@ public class Message {
         return text;
     }
 
+    public String getEmailAddress() {
+        return emailAddress;
+    }
+
     @Override
     public String toString() {
         return "Message{" +

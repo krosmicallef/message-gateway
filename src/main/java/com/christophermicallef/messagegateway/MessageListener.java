@@ -1,5 +1,6 @@
 package com.christophermicallef.messagegateway;
 
+import com.christophermicallef.messagegateway.senders.MessageSender;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -13,9 +14,11 @@ public class MessageListener {
     private static final Logger log = LoggerFactory.getLogger(MessageListener.class);
 
     private final ObjectMapper objectMapper;
+    private final MessageSender messageSender;
 
-    public MessageListener(ObjectMapper objectMapper) {
+    public MessageListener(ObjectMapper objectMapper, MessageSender messageSender) {
         this.objectMapper = objectMapper;
+        this.messageSender = messageSender;
     }
 
     @KafkaListener(
@@ -26,6 +29,7 @@ public class MessageListener {
         try {
             Message message = objectMapper.readValue(payload, Message.class);
             log.info("Received message: {}", message.getText());
+            messageSender.send(message);
         } catch (JsonProcessingException exception) {
             log.error("Could not deserialize Kafka payload as Message. Payload: {}", payload, exception);
         }

@@ -10,3 +10,8 @@ spring:
 app:
   kafka:
     topic: joke-sender-topic
+
+  resend:
+    api-key: ${RESEND_API_KEY:}
+    from: ${RESEND_FROM:onboarding@resend.dev}
+    subject: ${RESEND_SUBJECT:Message}
