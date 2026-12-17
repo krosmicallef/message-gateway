@@ -1,4 +1,4 @@
-package com.christophermicallef.messagegateway;
+package com.christophermicallef.messagegateway.to;
 
 public class Message {
 
@@ -17,8 +17,16 @@ public class Message {
         return text;
     }
 
+    public void setText(String text) {
+        this.text = text;
+    }
+
     public String getEmailAddress() {
         return emailAddress;
+    }
+
+    public void setEmailAddress(String emailAddress) {
+        this.emailAddress = emailAddress;
     }
 
     @Override

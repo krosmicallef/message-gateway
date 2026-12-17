@@ -9,7 +9,8 @@ spring:
 
 app:
   kafka:
-    topic: joke-sender-topic
+    jokes-sender-topic: joke-sender-topic
+    subscriber-codes-jokes-sender-topic: joke-subscriber-codes
 
   resend:
     api-key: ${RESEND_API_KEY:}

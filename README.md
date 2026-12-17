@@ -1,21 +1,22 @@
 # Message Gateway
 
-A minimal Java 21 / Spring Boot application that listens to a configurable Kafka topic,
-deserializes each JSON payload into a `Message` class, and prints the `text` property
-to the application log.
+A Java 21 / Spring Boot application that consumes email requests from Kafka and
+sends them through the Resend API. It listens to two topics, each with its own
+payload format so the message types can evolve independently.
 
 ## Requirements
 
 - Java 21+
 - Maven 3.6+ (or use your IDE's Maven integration)
 - A Kafka broker reachable at `localhost:9092`
+- A Resend API key and a verified sender address
 
-The project is configured for the local Docker Kafka broker from the setup instructions.
-It does not require ZooKeeper (Kafka runs in KRaft mode).
+The project is configured for a local Docker Kafka broker running in KRaft mode.
 
 ## Configuration
 
-Edit `src/main/resources/application.yml`:
+Edit `src/main/resources/application.yml` or override the values with environment
+variables or command-line arguments:
 
 ```yaml
 spring:
@@ -29,11 +30,16 @@ spring:
 
 app:
   kafka:
-    topic: test-topic
+    jokes-sender-topic: joke-sender-topic
+    subscriber-codes-jokes-sender-topic: joke-subscriber-codes
+  resend:
+    api-key: ${RESEND_API_KEY:}
+    from: ${RESEND_FROM:onboarding@resend.dev}
+    subject: ${RESEND_SUBJECT:Message}
 ```
 
-Change `app.kafka.topic` to the topic you want to consume. You can also override
-properties with environment variables or command-line arguments.
+`RESEND_API_KEY`, `RESEND_FROM`, and `RESEND_SUBJECT` configure email delivery.
+The sender address must be valid for your Resend account.
 
 ## Run
 
@@ -50,47 +56,35 @@ mvn clean package
 java -jar target/message-gateway-0.0.1-SNAPSHOT.jar
 ```
 
-## Run with Docker
+## Kafka payloads
 
-Build the image from the project directory:
+### Joke sender topic
 
-```bash
-docker build -t message-gateway .
+The topic configured by `app.kafka.jokes-sender-topic` expects a JSON object with
+`emailAddress` and `text` fields. The text is sent as the email body.
+
+```json
+{"emailAddress":"joe@mail.com","text":"Hello from Kafka!"}
 ```
 
-Start the container and set the Kafka broker address and topic. The following
-example assumes Kafka is running on the Docker host at port `9092` (for example,
-the local Kafka container from the setup instructions):
+### Subscriber codes topic
 
-```bash
-docker run --rm --name message-gateway
-  --network kafka-net
-  -e SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:29092
-  -e APP_KAFKA_TOPIC=joke-sender-topic
-  message-gateway
+The topic configured by `app.kafka.subscriber-codes-jokes-sender-topic` expects
+`email` and `code` fields. The code is sent as the email body.
+
+```json
+{"email":"joe@mail.com","code":"123456"}
 ```
 
-`host.docker.internal` resolves to the host from Docker Desktop on macOS and
-Windows. On Linux, add `--add-host=host.docker.internal:host-gateway` to
-`docker run`, or connect the application container to the same Docker network
-as Kafka and use the Kafka container or service name instead (for example,
-`kafka:9092`). If Kafka advertises a different address to clients, configure
-its advertised listener so the address supplied above is reachable from the
-application container.
-
-To view the consumer logs while running in the background, add `-d` to
-`docker run` and use:
-
-```bash
-docker logs -f message-gateway
-```
-
-Stop the background container with `docker stop message-gateway`.
+Each topic is deserialized into its own type (`JokeMessage` or
+`VerificationCodeMessage`) in `com.christophermicallef.messagegateway.to`, then
+adapted to the common `Message` type used by the email sender. Invalid JSON and
+JSON `null` payloads are logged and skipped.
 
 ## Send a test message
 
-With the Kafka container named `kafka` and the topic `test-topic` already created,
-run this in another terminal:
+With the Kafka container named `kafka` and both topics created, send a joke
+message with:
 
 ```bash
 docker exec -it kafka /opt/kafka/bin/kafka-console-producer.sh \
@@ -98,42 +92,24 @@ docker exec -it kafka /opt/kafka/bin/kafka-console-producer.sh \
   --topic joke-sender-topic
 ```
 
-Type the following JSON and press Enter:
-
-```json
-{"emailAddress" : "joe@mail.com", "text":"Hello from Kafka!"}
-```
-
-The Spring Boot application should print a log line similar to:
-
-```text
-Received message: Hello from Kafka!
-```
-
-To exit the producer, press `Ctrl+C`.
-
-## Payload format
-
-The consumer expects each Kafka record value to be a JSON object with a `text` field:
-
-```json
-{"text":"Your message text"}
-```
-
-The listener receives the record value as a string, converts it to `Message` using
-Jackson, and logs `message.getText()`. Invalid JSON is logged as an error and does
-not crash the listener.
+Paste the joke JSON from above and press Enter. To test the subscriber-code
+topic, use `--topic joke-subscriber-codes` and paste the subscriber-code JSON.
+Exit the producer with `Ctrl+C`.
 
 ## Project structure
 
 ```text
-src/
-  main/
-    java/com/christophermicallef/messagegateway/
-      KafkaConsumerApplication.java
-      Message.java
-      MessageListener.java
-    resources/
-      application.yml
+src/main/java/com/christophermicallef/messagegateway/
+  KafkaConsumerApplication.java
+  MessageListener.java
+  senders/
+    MessageSender.java
+    ResendEmailSender.java
+  to/
+    JokeMessage.java
+    Message.java
+    MessageType.java
+    VerificationCodeMessage.java
+src/main/resources/application.yml
 pom.xml
 ```
